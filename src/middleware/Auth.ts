@@ -2,6 +2,7 @@
 import jwt from 'jsonwebtoken';
 import { type Request, type Response, type NextFunction } from 'express';
 import { DatabaseModel } from '../model/DatabaseModel.js';
+import Usuario from '../model/Usuario.js';
 
 // palavra secreta
 const SECRET = 'AcervoDigital@2026';
@@ -32,38 +33,17 @@ export class Auth {
      * @returns Token de autenticação caso o usuário seja válido, mensagem de login não autorizado caso negativo
      */
     static async validacaoUsuario(req: Request, res: Response): Promise<any> {
-        // recupera informações do corpo da requisição
         const { email, senha } = req.body;
 
-        // query para validar email e senha informados pelo cliente
-        const querySelectUser = `SELECT id_usuario, nome, email, senha, role FROM usuario WHERE email=$1 AND senha=$2;`;
-
         try {
-            // faz a requisição ao banco de dados
-            const queryResult = await database.query(querySelectUser, [email, senha]);
+            const usuario = await Usuario.validarUsuario(email, senha);
 
-            // verifica se a quantidade de linhas retornada foi diferente de 0
-            // se foi, quer dizer que o email e senha fornecidos são iguais aos do banco de dados
-            if (queryResult.rowCount != 0) {
-                // cria um objeto chamado professor com o id, nome e email. Essas informações serão devolvidas ao cliente
-                const usuario = {
-                    id_usuario: queryResult.rows[0].id_usuario,
-                    nome: queryResult.rows[0].nome,
-                    email: queryResult.rows[0].email,
-                    role: queryResult.rows[0].role
-                }
-
-                // Gera o token do usuário, passando como parâmetro as informações do objeto professor
-                const tokenUsuario = Auth.generateToken(parseInt(usuario.id_usuario), usuario.nome, usuario.email, usuario.role);
-
-                // retorna ao cliente o status de autenticação (verdadeiro), o token e o objeto professor
-                // tudo isso encapsulado em um JSON
+            if (usuario && usuario.id_usuario) {
+                const tokenUsuario = Auth.generateToken(usuario.id_usuario, usuario.nome, usuario.email, usuario.role);
                 return res.status(200).json({ auth: true, token: tokenUsuario, usuario: usuario });
             } else {
-                // caso a autenticação não tenha sido bem sucedida, é retornado ao cliente o statu de autenticação (falso), um token nulo e a mensagem de falha
                 return res.status(401).json({ auth: false, token: null, message: "Usuário e/ou senha incorretos" });
             }
-            // verifica possíveis erros durante a requisição
         } catch (error) {
             console.log(`Erro no modelo: ${error}`);
             return res.status(500).json({ message: "Erro interno do servidor" });
